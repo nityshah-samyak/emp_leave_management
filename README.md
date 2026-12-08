@@ -6,7 +6,7 @@ A backend API built with **Python**, **FastAPI**, **Pydantic**, **MongoDB (PyMon
 * **Framework:** FastAPI
 * **Validation:** Pydantic
 * **Server:** Uvicorn
-* **Database:** MongoDB (PyMongo) *(Upcoming)*
+* **Database:** MongoDB (PyMongo) 
 * **Authentication:** JWT *(Upcoming)*
 
 
@@ -22,7 +22,7 @@ employee-leave-management/
 │   │   └── employee.py         # Pydantic models for request/response validation
 │   ├── db/
 │   │   ├── __init__.py
-│   │   └── memory.py           # Temporary in-memory employee storage (Task 1)
+│   │   └── database.py           # Temporary in-memory employee storage (Task 1)
 │   └── routers/
 │       ├── __init__.py
 │       ├── health.py           # Health-check endpoint
