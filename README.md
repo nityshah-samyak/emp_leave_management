@@ -22,7 +22,7 @@ employee-leave-management/
 │   │   └── employee.py         # Pydantic models for request/response validation
 │   ├── db/
 │   │   ├── __init__.py
-│   │   └── database.py           # Temporary in-memory employee storage (Task 1)
+│   │   └── database.py           # Mongo connection & collection  set up
 │   └── routers/
 │       ├── __init__.py
 │       ├── health.py           # Health-check endpoint
