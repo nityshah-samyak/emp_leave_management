@@ -3,8 +3,7 @@
 <<<<<<< HEAD
 A backend API built with **Python**, **FastAPI**, **Pydantic**, **MongoDB (PyMongo)**, and **JWT Authentication** to securely manage employee records and leave requests.
 =======
-A backend API built with **Python**, **FastAPI**, **Pydantic**, **MongoDB (PyMongo)**, and **JWT** to manage employee records and leave requests.
->>>>>>> bb9d44a6fd69a9dad345c1d7073cfa02f072aa1c
+
 
 ## Tech Stack
 * **Framework:** FastAPI
@@ -19,7 +18,7 @@ A backend API built with **Python**, **FastAPI**, **Pydantic**, **MongoDB (PyMon
 * **Database:** MongoDB (PyMongo) *(Upcoming)*
 * **Authentication:** JWT *(Upcoming)*
 
->>>>>>> bb9d44a6fd69a9dad345c1d7073cfa02f072aa1c
+
 
 ## 📁 Project Structure
 
@@ -45,25 +44,7 @@ Task_2/
         ├── health.py           # Public health-check endpoint (/health)
         ├── auth.py             # Authentication endpoints (/auth/register, /auth/login, /auth/me)
         └── employee.py         # Protected employee CRUD routes (/employees)
-=======
-employee-leave-management/
-├── src/
-│   ├── __init__.py
-│   ├── main.py                 # FastAPI application entry point & router registration
-│   ├── schemas/
-│   │   ├── __init__.py
-│   │   └── employee.py         # Pydantic models for request/response validation
-│   ├── db/
-│   │   ├── __init__.py
-│   │   └── database.py           # Temporary in-memory employee storage (Task 1)
-│   └── routers/
-│       ├── __init__.py
-│       ├── health.py           # Health-check endpoint
-│       └── employees.py        # Employee CRUD routes using APIRouter
-├── requirements.txt            # Project dependencies
-└── README.md                   # Project documentation
->>>>>>> bb9d44a6fd69a9dad345c1d7073cfa02f072aa1c
-```
+
 
 ---
 
@@ -79,7 +60,7 @@ conda activate leave_mgmt
 =======
 conda create -n elms-env python=3.11 -y
 conda activate elms-env
->>>>>>> bb9d44a6fd69a9dad345c1d7073cfa02f072aa1c
+
 ```
 
 > **Windows PowerShell Troubleshooting:**
@@ -122,12 +103,7 @@ pip freeze > requirements.txt
    * Ensure **MongoDB Community Server** is running locally on `mongodb://localhost:27017` (or update `MONGO_URI` in `.env` with your MongoDB Atlas URI).
    * The `leave_management` database and `employees`, `leave_requests`, and `leave_balances` collections are created automatically when data is inserted.
 =======
- **Start MongoDB:**
-   * Ensure **MongoDB Community Server** is running locally on `mongodb://localhost:27017` (or update `MONGO_URI` in `src/db/database.py` with your MongoDB Atlas URI).
-   * The `leave_management` database and `employees`, `leave_requests`, and `leave_balances` collections are configured automatically.
->>>>>>> bb9d44a6fd69a9dad345c1d7073cfa02f072aa1c
 
----
 
 ## 🚀 Running the Application
 
@@ -212,58 +188,6 @@ All `/employees` endpoints require a valid `Authorization: Bearer <access_token>
 | `PUT` | `/employees/{employee_id}` | Update an existing employee's details |
 | `DELETE` | `/employees/{employee_id}` | Remove an employee record by ID |
 =======
-### 2. Employee CRUD Operations
 
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/employees` | Create a new employee record |
-| `GET` | `/employees` | Retrieve a list of all employees |
-| `GET` | `/employees/{employee_id}` | Retrieve details of a specific employee by ID |
-| `PUT` | `/employees/{employee_id}` | Update an existing employee's details |
-| `DELETE` | `/employees/{employee_id}` | Remove an employee record by ID |
 
-#### Create Employee (`POST /employees`)
-**Sample Request Payload:**
-```json
-{
-  "name": "Nitya Shah",
-  "email": "nityashah@gmail.com",
-  "department": "TECH",
-  "designation": "Software Intern",
-  "joining_date": "2026-12-07",
-  "manager_id": "67541a2b9f1c2e0012345678",
-  "role": "employee",
-  "is_active": true
-}
-```
 
-**Sample Response (`201 Created`):**
-```json
-{
-  "id": "67554a2b8f1e4c2a9d3b1024",
-  "name": "Nitya Shah",
-  "email": "nityashah@gmail.com",
-  "department": "TECH",
-  "designation": "Software Intern",
-  "joining_date": "2026-12-07",
-  "manager_id": "67541a2b9f1c2e0012345678",
-  "role": "employee",
-  "is_active": true
-}
-```
-
-#### Update Employee (`PUT /employees/{employee_id}`)
-**Sample Request Payload:**
-```json
-{
-  "name": "Nitya Shah",
-  "email": "nityashah@gmail.com",
-  "department": "TECH",
-  "designation": "Software Engineer",
-  "joining_date": "2026-12-07",
-  "manager_id": "67541a2b9f1c2e0012345678",
-  "role": "employee",
-  "is_active": true
-}
-```
->>>>>>> bb9d44a6fd69a9dad345c1d7073cfa02f072aa1c
