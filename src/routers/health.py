@@ -18,9 +18,4 @@ def health_check():
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Database connection failed: {str(e)}"
         )
-<<<<<<< HEAD
 
-
-
-=======
->>>>>>> bb9d44a6fd69a9dad345c1d7073cfa02f072aa1c
