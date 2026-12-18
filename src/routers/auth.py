@@ -1,15 +1,16 @@
 from datetime import date,datetime,time,timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-
-from src.db.database import employees_collection
+from typing import Annotated
+#from src.db.database import employees_collection
 from src.schemas.auth import EmployeeRegister, EmployeeResponse, Token
 from src.security import (
     create_access_token,
-    get_current_user,
     hash_password,
     verify_password,
 )
+from pymongo.database import Database
+from src.dependency import get_current_user,get_db
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -22,9 +23,9 @@ def prepare_for_mongo(data: dict) -> dict:
 
 
 @router.post("/register", response_model=EmployeeResponse, status_code=status.HTTP_201_CREATED)
-def register_employee(payload: EmployeeRegister):
+def register_employee(payload: EmployeeRegister,db:Annotated[Database,Depends(get_db)],):
     # 1. Prevent duplicate emails in MongoDB
-    if employees_collection.find_one({"email": payload.email}):
+    if db["employees"].find_one({"email": payload.email}):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email is already registered",
@@ -41,16 +42,16 @@ def register_employee(payload: EmployeeRegister):
         emp_dict["joining_date"] = emp_dict["joining_date"].isoformat()
 
     # 4. Save to MongoDB and return serialized employee (without hashed_password)
-    result = employees_collection.insert_one(emp_dict)
-    created_emp = employees_collection.find_one({"_id": result.inserted_id})
+    result = db["employees"].insert_one(emp_dict)
+    created_emp = db["employees"].find_one({"_id": result.inserted_id})
     created_emp["id"] = str(created_emp.pop("_id"))
     created_emp.pop("hashed_password", None)
     return created_emp
 
 
 @router.post("/login", response_model=Token)
-def login_employee(form_data: OAuth2PasswordRequestForm = Depends()):
-    user = employees_collection.find_one({"email": form_data.username})
+def login_employee(form_data:Annotated[OAuth2PasswordRequestForm,Depends()],db:Annotated[Database,Depends(get_db)],):
+    user = db["employees"].find_one({"email": form_data.username})
 
     if not user or "hashed_password" not in user or not verify_password(form_data.password, user["hashed_password"]):
         raise HTTPException(
@@ -65,6 +66,8 @@ def login_employee(form_data: OAuth2PasswordRequestForm = Depends()):
 
 
 @router.get("/me", response_model=EmployeeResponse)
-def get_me(current_user: dict = Depends(get_current_user)):
+def get_me(current_user:Annotated[dict,Depends(get_current_user)]):
     """Return the profile of the currently authenticated employee."""
+    if isinstance(current_user.get("joining_date"),datetime):
+        current_user["joining_date"]=current_user["joining_date"].date()
     return current_user

@@ -1,28 +1,19 @@
 # Employee Leave Management System
 
-A backend API built with **Python**, **FastAPI**, **Pydantic**, **MongoDB (PyMongo)**, and **JWT Authentication** to securely manage employee records and leave requests.
-
-A backend API built with **Python**, **FastAPI**, **Pydantic**, **MongoDB (PyMongo)**, and **JWT** to manage employee records and leave requests.
+A backend API built with **Python**, **FastAPI**, **Pydantic**, **MongoDB (PyMongo)**, and **JWT Authentication** to securely manage employee records, role-based permissions, and leave requests.
 
 ## Tech Stack
 * **Framework:** FastAPI
 * **Validation:** Pydantic
 * **Server:** Uvicorn
-
 * **Database:** MongoDB (PyMongo)
 * **Authentication & Security:** JWT (`PyJWT`) & Password Hashing (`pwdlib[argon2]`)
 
 ---
 
-* **Database:** MongoDB (PyMongo) 
-* **Authentication:** JWT 
-
-
-
 ## 📁 Project Structure
 
 ```text
-
 Task_2/
 ├── .env                        # Environment variables (MONGO_URI, SECRET_KEY, ALGORITHM)
 ├── main.py                     # FastAPI application entry point & router registration
@@ -30,19 +21,23 @@ Task_2/
 ├── README.md                   # Project documentation
 └── src/
     ├── __init__.py
-    ├── security.py             # Password hashing (pwdlib), JWT generation & token validation
+    ├── dependency.py           # Reusable FastAPI dependencies (get_db, get_current_user, require_role)
+    ├── security.py             # Password hashing (pwdlib) & JWT token generation helpers
     ├── db/
     │   ├── __init__.py
     │   └── database.py         # PyMongo client & MongoDB collections
     ├── schemas/
     │   ├── __init__.py
     │   ├── auth.py             # Registration, login, and token Pydantic models
-    │   └── employe.py          # Employee CRUD Pydantic models
+    │   ├── employe.py          # Employee CRUD Pydantic models
+    │   └── leave.py            # Leave request & validation Pydantic models
     └── routers/
         ├── __init__.py
         ├── health.py           # Public health-check endpoint (/health)
         ├── auth.py             # Authentication endpoints (/auth/register, /auth/login, /auth/me)
-        └── employee.py         # Protected employee CRUD routes (/employees)
+        ├── employee.py         # Protected employee CRUD routes (/employees)
+        └── leaves.py            # Leave application & cancellation routes (/leaves)
+
 
 ### ⚙️ Environment Setup & Installation
 
@@ -53,8 +48,7 @@ Open your terminal (Anaconda Prompt, PowerShell, or VS Code Terminal) and create
 
 conda create -n leave_mgmt python=3.11 -y
 conda activate leave_mgmt
-conda create -n elms-env python=3.11 -y
-conda activate elms-env
+
 ```
 
 > **Windows PowerShell Troubleshooting:**
@@ -96,11 +90,6 @@ pip freeze > requirements.txt
    * Ensure **MongoDB Community Server** is running locally on `mongodb://localhost:27017` (or update `MONGO_URI` in `.env` with your MongoDB Atlas URI).
    * The `leave_management` database and `employees`, `leave_requests`, and `leave_balances` collections are created automatically when data is inserted.
 
- **Start MongoDB:**
-   * Ensure **MongoDB Community Server** is running locally on `mongodb://localhost:27017` (or update `MONGO_URI` in `src/db/database.py` with your MongoDB Atlas URI).
-   * The `leave_management` database and `employees`, `leave_requests`, and `leave_balances` collections are configured automatically.
-
-
 ---
 
 ## 🚀 Running the Application
@@ -115,22 +104,6 @@ Once running, access the interactive API documentation in your browser:
 * **Swagger UI:** http://127.0.0.1:8000/docs
 * **ReDoc:** http://127.0.0.1:8000/redoc
 
----
-
-## 📌 Implemented Endpoints
-
-### 1. System Health Check (Public)
-From the project root directory, launch the development server using `python -m` to ensure the active Conda interpreter is used:
-
-```bash
-python -m uvicorn app.main:app --reload
-```
-
-Once running, access the interactive API documentation in your browser:
-* **Swagger UI:** [http://127.0.0](http://127.0.0)
-* **ReDoc:** [http://127.0.0](http://127.0.0)
-
----
 
 ## 📌 Task 1: Implemented Endpoints
 
@@ -150,8 +123,6 @@ Once running, access the interactive API documentation in your browser:
 ```
 
 ---
-
-
 ### 2. Authentication & User Session
 
 | Method | Endpoint | Auth Required | Description |
@@ -183,4 +154,17 @@ All `/employees` endpoints require a valid `Authorization: Bearer <access_token>
 | `GET` | `/employees/{employee_id}` | Retrieve details of a specific employee by ID |
 | `PUT` | `/employees/{employee_id}` | Update an existing employee's details |
 | `DELETE` | `/employees/{employee_id}` | Remove an employee record by ID |
+
+
+### 4. Leave Application Workflow (Task 6 — Requires JWT Token)
+
+Supports casual, sick, and earned leave types with automatic day calculation, date range validation, and overlap prevention against active (pending or approved) requests.
+
+Method	Endpoint	Description
+`POST`|/`leaves`/	|Submit a new leave request (validates dates and prevents overlapping leaves)
+`GET`|/` leaves/my-requests `	|Retrieve all leave requests submitted by the logged-in employee
+`GET`|`/leaves/{leave_id}`|	View details of a specific leave request (owner, manager, or admin)
+`PATCH`|`/leaves/{leave_id}/cancel`|	Cancel a pending leave request owned by the logged-in employee
+	
+
 

@@ -1,12 +1,13 @@
 from datetime import date, datetime, time, timezone
 from typing import List
-
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
-
-from src.db.database import employees_collection
+#from src.db.database import employees_collection
 from src.schemas.employe import EmployeeCreate, EmployeeResponse, EmployeeUpdate
-from src.security import get_current_user, hash_password
+from src.security import  hash_password
+from typing import Annotated
+from src.dependency import get_current_user,get_db,require_role
+from pymongo.database import Database
 
 router = APIRouter(
     prefix="/employees",
@@ -54,8 +55,8 @@ def serialize_doc(doc: dict) -> dict:
 
 
 @router.post("/", response_model=EmployeeResponse, status_code=status.HTTP_201_CREATED)
-def create_employee(employee: EmployeeCreate):
-    if employees_collection.find_one({"email": employee.email}):
+def create_employee(employee: EmployeeCreate,db:Annotated[Database,Depends(get_db)],current_user:Annotated[dict,Depends(require_role(["admin","manager"]))],):
+    if db["employees"].find_one({"email": employee.email}):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Employee with this email already exists",
@@ -67,24 +68,25 @@ def create_employee(employee: EmployeeCreate):
         emp_dict["hashed_password"] = hash_password(raw_password)
 
     emp_dict = prepare_for_mongo(emp_dict)
-    result = employees_collection.insert_one(emp_dict)
-    created_emp = employees_collection.find_one({"_id": result.inserted_id})
+    result = db["employees"].insert_one(emp_dict)
+    created_emp = db["employees"].find_one({"_id": result.inserted_id})
     return serialize_doc(created_emp)
 
 
 @router.get("/", response_model=List[EmployeeResponse])
-def get_all_employees():
-    employees = employees_collection.find()
+def get_all_employees(db:Annotated[Database,Depends(get_db)],current_user:Annotated[dict,Depends(get_current_user)],):
+
+    employees = db["employees"].find()
     return [serialize_doc(emp) for emp in employees]
 
 
 @router.get("/{employee_id}", response_model=EmployeeResponse)
-def get_employee(employee_id: str):
+def get_employee(employee_id: str,db:Annotated[Database,Depends(get_db)],):
     obj_id = validate_object_id(employee_id)
     if not obj_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid employee ID format")
 
-    emp = employees_collection.find_one({"_id": obj_id})
+    emp = db["employees"].find_one({"_id": obj_id})
     if not emp:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
 
@@ -92,28 +94,28 @@ def get_employee(employee_id: str):
 
 
 @router.put("/{employee_id}", response_model=EmployeeResponse)
-def update_employee(employee_id: str, employee: EmployeeUpdate):
+def update_employee(employee_id: str, employee: EmployeeUpdate,db:Annotated[dict,Depends(require_role(["admin","manager"]))],):
     obj_id = validate_object_id(employee_id)
     if not obj_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid employee ID format")
 
     update_data = prepare_for_mongo(employee.model_dump())
 
-    result = employees_collection.update_one({"_id": obj_id}, {"$set": update_data})
+    result = db["employees"].update_one({"_id": obj_id}, {"$set": update_data})
     if result.matched_count == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
 
-    updated_emp = employees_collection.find_one({"_id": obj_id})
+    updated_emp = db["employees"].find_one({"_id": obj_id})
     return serialize_doc(updated_emp)
 
 
 @router.delete("/{employee_id}", status_code=status.HTTP_200_OK)
-def delete_employee(employee_id: str):
+def delete_employee(employee_id: str,db:Annotated[Database,Depends(get_db)],current_user:Annotated[dict,Depends(require_role(["admin"]))],):
     obj_id = validate_object_id(employee_id)
     if not obj_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid employee ID format")
 
-    result = employees_collection.delete_one({"_id": obj_id})
+    result = db["employees"].delete_one({"_id": obj_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
 
