@@ -4,7 +4,7 @@ from bson import ObjectId
 from fastapi import APIRouter,Depends,HTTPException, status
 from pymongo.database import Database
 from src.dependency import get_db,get_current_user
-from src.schemas.leave import LeaveCreate,LeaveResponse,LeaveStatus
+from src.schemas.leave import LeaveCreate,LeaveResponse,LeaveStatus,LeaveDuration,LeaveBalanceResponse
 
 router= APIRouter(
     prefix="/leaves",
@@ -32,38 +32,85 @@ def serialize_leave(doc: dict) -> dict:
         doc["end_date"] = doc["end_date"].date()
     return doc
 
+def calculate_leave_days(start_date: date, end_date: date, duration: LeaveDuration) -> float:
+    if duration in (LeaveDuration.FIRST_HALF, LeaveDuration.SECOND_HALF):
+        return 0.5
+    return float((end_date - start_date).days + 1)
+
+def has_leave_overlap(
+    db: Database,
+    employee_id: str,
+    start_dt: datetime,
+    end_dt: datetime,
+    duration: LeaveDuration,
+) -> bool:
+    """Check if the requested leave conflicts with existing pending or approved leaves."""
+    overlapping_candidates = db["leave_requests"].find(
+        {
+            "employee_id": employee_id,
+            "status": {"$in": [LeaveStatus.PENDING.value, LeaveStatus.APPROVED.value]},
+            "start_date": {"$lte": end_dt},
+            "end_date": {"$gte": start_dt},
+        }
+    )
+
+    for existing in overlapping_candidates:
+        existing_duration = existing.get("duration", LeaveDuration.FULL_DAY.value)
+
+        # If either request is a full day, any date intersection is a conflict
+        if duration == LeaveDuration.FULL_DAY or existing_duration == LeaveDuration.FULL_DAY.value:
+            return True
+
+        # If both are half-days on the same date, conflict only if it's the exact same half
+        if duration.value == existing_duration:
+            return True
+
+    return False
+
+
 @router.post("/", response_model=LeaveResponse, status_code=status.HTTP_201_CREATED)
 def apply_leave(
     payload: LeaveCreate,
     db: Annotated[Database, Depends(get_db)],
     current_user: Annotated[dict, Depends(get_current_user)],
 ):
+    employee_id = current_user["id"]
     start_dt = to_utc_datetime(payload.start_date)
     end_dt = to_utc_datetime(payload.end_date)
+    total_days = calculate_leave_days(payload.start_date, payload.end_date, payload.duration)
 
-    overlapping_leave = db["leave_requests"].find_one(
-        {
-            "employee_id": current_user["id"],
-            "status": {"$in": [LeaveStatus.PENDING.value, LeaveStatus.APPROVED.value]},
-            "start_date": {"$lte": end_dt},
-            "end_date": {"$gte": start_dt},
-        }
-    )
-    if overlapping_leave:
+    # Check for overlapping leave requests
+    if has_leave_overlap(db, employee_id, start_dt, end_dt, payload.duration):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="You already have a pending or approved leave request overlapping these dates.",
         )
 
-    total_days = (payload.end_date - payload.start_date).days + 1
+    # Verify sufficient leave balance
+    balance_doc = db["leave_balances"].find_one({"employee_id": employee_id})
+    leave_field = payload.leave_type.value  # "sick", "casual", or "earned"
+    available_days = balance_doc.get(leave_field, 0.0) if balance_doc else 0.0
+
+    if available_days < total_days:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Insufficient {leave_field} leave balance. Available: {available_days}, Requested: {total_days}.",
+        )
+
+    # Deduct balance atomically
+    db["leave_balances"].update_one(
+        {"employee_id": employee_id},
+        {"$inc": {leave_field: -total_days}},
+    )
 
     leave_doc = {
-        "employee_id": current_user["id"],
-        "leave_type": payload.leave_type.value,
+        "employee_id": employee_id,
+        "leave_type": leave_field,
         "start_date": start_dt,
         "end_date": end_dt,
+        "duration": payload.duration.value,
         "total_days": total_days,
-        "reason": payload.reason.strip(),
+        "reason": payload.reason.strip() if payload.reason else None,
         "status": LeaveStatus.PENDING.value,
         "created_at": datetime.now(timezone.utc),
     }
@@ -79,6 +126,29 @@ def get_my_leave_requests(
 ):
     leaves = db["leave_requests"].find({"employee_id": current_user["id"]}).sort("created_at", -1)
     return [serialize_leave(leave) for leave in leaves]
+
+# 3. View current user's available leave balances
+@router.get("/balances", response_model=LeaveBalanceResponse)
+def get_my_leave_balances(
+    db: Annotated[Database, Depends(get_db)],
+    current_user: Annotated[dict, Depends(get_current_user)],
+):
+    employee_id = current_user["id"]
+    balance = db["leave_balances"].find_one({"employee_id": employee_id})
+
+    if not balance:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Leave balance record not found for this user.",
+        )
+
+    return {
+        "employee_id": employee_id,
+        "sick": balance.get("sick", 0.0),
+        "casual": balance.get("casual", 0.0),
+        "earned": balance.get("earned", 0.0),
+    }
+
 
 # 3. View a specific leave request by ID
 @router.get("/{leave_id}", response_model=LeaveResponse)
@@ -129,5 +199,15 @@ def cancel_leave_request(
         {"_id": obj_id},
         {"$set": {"status": LeaveStatus.CANCELLED.value}},
     )
+
+    db["leave_balances"].update_one(
+        {"employee_id":current_user["id"]},{"$inc":{leave["leave_type"]: leave["total_days"]}},
+    )
+
     updated_leave = db["leave_requests"].find_one({"_id": obj_id})
     return serialize_leave(updated_leave)
+
+
+
+
+

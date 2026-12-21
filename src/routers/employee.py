@@ -120,3 +120,11 @@ def delete_employee(employee_id: str,db:Annotated[Database,Depends(get_db)],curr
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
 
     return {"message": "Employee deleted successfully"}
+
+def initialize_leave_balance(db:Database, employee_id: str):
+    db["leave_balances"].insert_one({
+        "employee_id": employee_id,
+        "sick": 5.0,
+        "casual": 7.0,
+        "earned": 12.0,
+    })

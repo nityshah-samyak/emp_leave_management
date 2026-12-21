@@ -37,17 +37,21 @@ def register_employee(payload: EmployeeRegister,db:Annotated[Database,Depends(ge
     raw_password = emp_dict.pop("password")
     emp_dict["hashed_password"] = hash_password(raw_password)
 
-    # 3. Safely convert joining_date only if it is not already a string
-    if not isinstance(emp_dict["joining_date"], str):
-        emp_dict["joining_date"] = emp_dict["joining_date"].isoformat()
+  # 2. Convert date objects to UTC datetime so MongoDB stores BSON Date (ISO format)
+    emp_dict = prepare_for_mongo(emp_dict)
 
-    # 4. Save to MongoDB and return serialized employee (without hashed_password)
+    # 3. Insert employee & initialize leave balance
     result = db["employees"].insert_one(emp_dict)
-    created_emp = db["employees"].find_one({"_id": result.inserted_id})
-    created_emp["id"] = str(created_emp.pop("_id"))
-    created_emp.pop("hashed_password", None)
-    return created_emp
+    employee_id = str(result.inserted_id)
+    initialize_leave_balance(db, employee_id)
 
+    created_emp = db["employees"].find_one({"_id": result.inserted_id})
+    created_emp["id"] = employee_id
+    created_emp.pop("hashed_password", None)
+    if isinstance(created_emp.get("joining_date"), datetime):
+        created_emp["joining_date"] = created_emp["joining_date"].date()
+
+    return created_emp
 
 @router.post("/login", response_model=Token)
 def login_employee(form_data:Annotated[OAuth2PasswordRequestForm,Depends()],db:Annotated[Database,Depends(get_db)],):
@@ -71,3 +75,11 @@ def get_me(current_user:Annotated[dict,Depends(get_current_user)]):
     if isinstance(current_user.get("joining_date"),datetime):
         current_user["joining_date"]=current_user["joining_date"].date()
     return current_user
+
+def initialize_leave_balance(db:Database, employee_id: str)->None:
+    db.leave_balances.insert_one({
+        "employee_id": employee_id,
+        "sick": 5.0,
+        "casual": 7.0,
+        "earned": 12.0,
+    })

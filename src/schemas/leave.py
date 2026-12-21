@@ -15,19 +15,25 @@ class LeaveStatus(str, Enum):
     REJECTED = "rejected"
     CANCELLED = "cancelled"
 
+class LeaveDuration(str,Enum):
+    FULL_DAY = "full_day"
+    FIRST_HALF = "first_half"
+    SECOND_HALF = "second_half"
+
 
 class LeaveCreate(BaseModel):
     leave_type: LeaveType
     start_date: date
     end_date: date
     reason: str = Field(..., min_length=3, max_length=500)
+    duration:LeaveDuration = LeaveDuration.FULL_DAY
 
     @model_validator(mode="after")
     def validate_dates(self):
         if self.end_date < self.start_date:
             raise ValueError("end_date cannot be earlier than start_date")
-        if self.start_date < date.today():
-            raise ValueError("start_date cannot be in the past")
+        if self.duration != LeaveDuration.FULL_DAY and self.start_date != self.end_date:
+            raise ValueError("Half-day leaves (first_half or second_half) can only be applied for a single day.")
         return self
 
 
@@ -41,3 +47,11 @@ class LeaveResponse(BaseModel):
     reason: str
     status: LeaveStatus
     created_at: datetime
+
+
+
+class LeaveBalanceResponse(BaseModel):
+    employee_id:str
+    sick: float
+    casual:float
+    earned:float
