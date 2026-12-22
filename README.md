@@ -127,7 +127,7 @@ Once running, access the interactive API documentation in your browser:
 
 | Method | Endpoint | Auth Required | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/auth/register` | No | Register a new employee with a hashed password |
+| `POST` | `/auth/register` | No | Register a new employee with a hashed password (Sick: 5, Casual: 7, Earned: 12) |
 | `POST` | `/auth/login` | No | Authenticate with email & password to receive a JWT access token |
 | `GET` | `/auth/me` | **Yes (Bearer)** | Retrieve the profile of the currently logged-in employee |
 
@@ -149,11 +149,11 @@ All `/employees` endpoints require a valid `Authorization: Bearer <access_token>
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/employees/` | Create a new employee record |
+| `POST` | `/employees/` | Create a new employee record and intialize default leave balances |
 | `GET` | `/employees/` | Retrieve a list of all employees |
 | `GET` | `/employees/{employee_id}` | Retrieve details of a specific employee by ID |
-| `PUT` | `/employees/{employee_id}` | Update an existing employee's details |
-| `DELETE` | `/employees/{employee_id}` | Remove an employee record by ID |
+| `PUT` | `/employees/{employee_id}` | Update an existing employee's details,role,or manager_id |
+| `DELETE` | `/employees/{employee_id}` | Remove an employee record by associated leave balances |
 
 
 ### 4. Leave Application Workflow (Task 6 — Requires JWT Token)
@@ -161,10 +161,25 @@ All `/employees` endpoints require a valid `Authorization: Bearer <access_token>
 Supports casual, sick, and earned leave types with automatic day calculation, date range validation, and overlap prevention against active (pending or approved) requests.
 
 Method	Endpoint	Description
-`POST`|/`leaves`/	|Submit a new leave request (validates dates and prevents overlapping leaves)
+`POST`|/`leaves`/	|Submit a new leave request (full_day, first_half, or second_half), validate overlaps, and deduct leave balance
 `GET`|/` leaves/my-requests `	|Retrieve all leave requests submitted by the logged-in employee
-`GET`|`/leaves/{leave_id}`|	View details of a specific leave request (owner, manager, or admin)
-`PATCH`|`/leaves/{leave_id}/cancel`|	Cancel a pending leave request owned by the logged-in employee
+
+`GET`|`/leaves/balances`|Retrieve the logged-in employee's available leave balances (sick, casual, earned)
 	
+`GET`|`	/leaves/team-requests`|View all leave requests submitted by the manager's direct reports
+	
+`GET`|`/leaves/`|Retrieve all leave requests across the entire organization
+
+`GET`|`/leaves/{leave_id}`|	View details of a specific leave request (owner, manager, or admin)
+`PATCH`|`/leaves/{leave_id}/cancel`|	Cancel a pending leave request and restore the deducted days to leave_balances
+	
+### 5. Manager Approval Workflow (Task 8 — Manager & Admin Only)
+
+`GET`|`/manager/leaves/	pending`|	View all pending leave requests submitted by the manager's direct reports
+
+`PATCH`|`	/manager/leaves/{leave_id}/approve`|	Atomically approve a pending leave request and deduct days from leave_balances
+
+`PATCH`|`	/manager/leaves/{leave_id}/reject`|Reject a pending leave request with a mandatory rejection_reason
+
 
 

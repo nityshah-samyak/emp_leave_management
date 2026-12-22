@@ -1,7 +1,11 @@
 from datetime import date
 from typing import Optional
 from pydantic import BaseModel, EmailStr, Field
-
+from enum import Enum
+class Role(str,Enum):
+    EMPLOYEE = "employee"
+    MANAGER = "manager"
+    ADMIN = "admin"
 
 class EmployeeBase(BaseModel):
     name: str
@@ -10,7 +14,7 @@ class EmployeeBase(BaseModel):
     designation: str
     joining_date: date 
     manager_id: Optional[str] = None
-    role: str = "employee"
+    role:Role = Role.EMPLOYEE
     is_active: bool = True
 
 
@@ -25,7 +29,7 @@ class EmployeeUpdate(BaseModel):
     designation: Optional[str] = None
     joining_date: Optional[date] = None
     manager_id: Optional[str] = None
-    role: Optional[str] = None
+    role: Optional[Role] = None
     is_active: Optional[bool] = None
 
 class EmployeeResponse(EmployeeBase):

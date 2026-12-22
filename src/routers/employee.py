@@ -99,6 +99,9 @@ def update_employee(employee_id: str, employee: EmployeeUpdate,db:Annotated[dict
     if not obj_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid employee ID format")
 
+    raw_updates=employee.model_dump(exclude_unset=True,mode="json")
+    if employee.joining_date is not None:
+        raw_updates[""]
     update_data = prepare_for_mongo(employee.model_dump())
 
     result = db["employees"].update_one({"_id": obj_id}, {"$set": update_data})
@@ -128,3 +131,5 @@ def initialize_leave_balance(db:Database, employee_id: str):
         "casual": 7.0,
         "earned": 12.0,
     })
+
+

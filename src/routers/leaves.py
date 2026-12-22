@@ -5,7 +5,7 @@ from fastapi import APIRouter,Depends,HTTPException, status
 from pymongo.database import Database
 from src.dependency import get_db,get_current_user
 from src.schemas.leave import LeaveCreate,LeaveResponse,LeaveStatus,LeaveDuration,LeaveBalanceResponse
-
+from src.dependency import get_current_user,require_role
 router= APIRouter(
     prefix="/leaves",
     tags=["Leaves"],
@@ -97,12 +97,6 @@ def apply_leave(
             detail=f"Insufficient {leave_field} leave balance. Available: {available_days}, Requested: {total_days}.",
         )
 
-    # Deduct balance atomically
-    db["leave_balances"].update_one(
-        {"employee_id": employee_id},
-        {"$inc": {leave_field: -total_days}},
-    )
-
     leave_doc = {
         "employee_id": employee_id,
         "leave_type": leave_field,
@@ -150,6 +144,30 @@ def get_my_leave_balances(
     }
 
 
+@router.get("/team-requests", response_model=List[LeaveResponse])
+def get_team_leave_requests(
+    db: Annotated[Database, Depends(get_db)],
+    current_user: Annotated[dict, Depends(require_role(["manager", "admin"]))],
+):
+    if current_user.get("role") == "admin":
+        leaves = db["leave_requests"].find().sort("created_at", -1)
+        return [serialize_leave(leave) for leave in leaves]
+
+    direct_reports = db["employees"].find({"manager_id": current_user["id"]})
+    report_ids = [str(emp["_id"]) for emp in direct_reports]
+
+    leaves = db["leave_requests"].find({"employee_id": {"$in": report_ids}}).sort("created_at", -1)
+    return [serialize_leave(leave) for leave in leaves]
+
+@router.get("/", response_model=List[LeaveResponse])
+def get_all_leave_requests(
+    db: Annotated[Database, Depends(get_db)],
+    current_user: Annotated[dict, Depends(require_role(["admin"]))],
+):
+    leaves = db["leave_requests"].find().sort("created_at", -1)
+    return [serialize_leave(leave) for leave in leaves]
+
+
 # 3. View a specific leave request by ID
 @router.get("/{leave_id}", response_model=LeaveResponse)
 def get_leave_by_id(
@@ -165,12 +183,28 @@ def get_leave_by_id(
     if not leave:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Leave request not found")
 
+    user_id=current_user["id"]
+    role=current_user.get("role")
+
+    if role == "admin" or leave["employee_id"] == user_id:
+        return serialize_leave(leave)
+
+    if role == "manager" and ObjectId.is_valid(leave["employee_id"]):
+        applicant = db["employees"].find_one({"_id":ObjectId(leave["employee_id"])})
+        if applicant and applicant.get("manager_id")==user_id:
+            return serialize_leave(leave)
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, 
+            detail="Not authorized to view this leave request"
+        )
+            
     # Only the owner, admin, or manager can view this request
-    if leave["employee_id"] != current_user["id"] and current_user.get("role") not in ["admin", "manager"]:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view this leave request")
+  #  if leave["employee_id"] != current_user["id"] and current_user.get("role") not in ["admin", "manager"]:
+  #      raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to view this leave request")
 
-    return serialize_leave(leave)
-
+  #  return serialize_leave(leave)
+ 
 # 4. Cancel a pending leave request
 @router.patch("/{leave_id}/cancel", response_model=LeaveResponse)
 def cancel_leave_request(
@@ -196,13 +230,10 @@ def cancel_leave_request(
         )
 
     db["leave_requests"].update_one(
-        {"_id": obj_id},
+        {"_id": obj_id, "status":LeaveStatus.PENDING.value },
         {"$set": {"status": LeaveStatus.CANCELLED.value}},
     )
 
-    db["leave_balances"].update_one(
-        {"employee_id":current_user["id"]},{"$inc":{leave["leave_type"]: leave["total_days"]}},
-    )
 
     updated_leave = db["leave_requests"].find_one({"_id": obj_id})
     return serialize_leave(updated_leave)

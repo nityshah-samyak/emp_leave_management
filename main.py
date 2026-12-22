@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from src.db.database import client
-from src.routers import auth, employee, health, leaves 
+from src.routers import auth, employee, health, leaves ,manager
 
 
 @asynccontextmanager
@@ -28,6 +28,7 @@ app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(employee.router)  
 app.include_router(leaves.router)  
+app.include_router(manager.router)
 
 @app.get("/")
 def root():

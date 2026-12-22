@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr
 from datetime import date
 # Add these at the bottom of src/schemas/auth.py
-
+from src.schemas.employe import Role
 
 
 class RegisterRequest(BaseModel):
@@ -12,7 +12,7 @@ class RegisterRequest(BaseModel):
     designation: str
     joining_date: date
     manager_id: str | None = None
-    role: str = "employee"
+    role:Role = Role.EMPLOYEE
     is_active: bool = True
 
 
@@ -24,7 +24,7 @@ class EmployeeResponse(BaseModel):
     designation: str
     joining_date: date
     manager_id: str | None = None
-    role: str
+    role: Role
     is_active: bool
 
 

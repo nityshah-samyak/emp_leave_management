@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from enum import Enum
 from pydantic import BaseModel, Field, model_validator
-
+from typing import Optional
 
 class LeaveType(str, Enum):
     CASUAL = "casual"
@@ -36,6 +36,8 @@ class LeaveCreate(BaseModel):
             raise ValueError("Half-day leaves (first_half or second_half) can only be applied for a single day.")
         return self
 
+class LeaveRejectRequest(BaseModel):
+    rejection_reason:str = Field(...,min_length=3,max_length=500)
 
 class LeaveResponse(BaseModel):
     id: str
@@ -43,9 +45,13 @@ class LeaveResponse(BaseModel):
     leave_type: LeaveType
     start_date: date
     end_date: date
-    total_days: int
-    reason: str
+    duration:LeaveDuration= LeaveDuration.FULL_DAY
+    total_days: float
+    reason: Optional[str]
     status: LeaveStatus
+    rejection_reason: Optional[str] = None
+    reviewed_by: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
     created_at: datetime
 
 
